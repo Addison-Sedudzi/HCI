@@ -166,6 +166,144 @@ class DatePickerPopup(ctk.CTkToplevel):
 
 
 # ══════════════════════════════════════════════════════════════════════
+#  CUSTOM TIME PICKER WIDGET
+# ══════════════════════════════════════════════════════════════════════
+
+class TimePickerPopup(ctk.CTkToplevel):
+    """A spinner-based popup for picking a time (12-hour format)."""
+
+    def __init__(self, parent, callback, initial_hour=12, initial_minute=0, initial_ampm="AM"):
+        super().__init__(parent)
+
+        self.callback = callback
+        self.title("Pick a Time")
+        self.geometry("260x280")
+        self.resizable(False, False)
+        self.transient(parent)
+        self.grab_set()
+
+        self._hour = initial_hour
+        self._minute = initial_minute
+        self._ampm = initial_ampm
+
+        # ── Title ─────────────────────────────────────────────────────
+        ctk.CTkLabel(
+            self, text="Select Time",
+            font=ctk.CTkFont(size=16, weight="bold"),
+        ).pack(pady=(16, 8))
+
+        # ── Spinners Row ──────────────────────────────────────────────
+        spinners_frame = ctk.CTkFrame(self, fg_color="transparent")
+        spinners_frame.pack(pady=4)
+
+        # Hour spinner
+        hour_frame = ctk.CTkFrame(spinners_frame, fg_color="transparent")
+        hour_frame.pack(side="left", padx=(16, 8))
+
+        ctk.CTkLabel(hour_frame, text="Hour", font=ctk.CTkFont(size=12),
+                     text_color="gray").pack()
+
+        ctk.CTkButton(hour_frame, text="▲", width=52, height=28,
+                      font=ctk.CTkFont(size=14),
+                      command=self._inc_hour).pack(pady=(2, 0))
+
+        self.hour_label = ctk.CTkLabel(
+            hour_frame, text=f"{self._hour:02d}",
+            font=ctk.CTkFont(size=26, weight="bold"), width=52,
+        )
+        self.hour_label.pack(pady=4)
+
+        ctk.CTkButton(hour_frame, text="▼", width=52, height=28,
+                      font=ctk.CTkFont(size=14),
+                      command=self._dec_hour).pack(pady=(0, 2))
+
+        # Colon separator
+        ctk.CTkLabel(spinners_frame, text=":",
+                     font=ctk.CTkFont(size=28, weight="bold")).pack(
+            side="left", padx=4, pady=(20, 0))
+
+        # Minute spinner
+        min_frame = ctk.CTkFrame(spinners_frame, fg_color="transparent")
+        min_frame.pack(side="left", padx=(8, 16))
+
+        ctk.CTkLabel(min_frame, text="Min", font=ctk.CTkFont(size=12),
+                     text_color="gray").pack()
+
+        ctk.CTkButton(min_frame, text="▲", width=52, height=28,
+                      font=ctk.CTkFont(size=14),
+                      command=self._inc_minute).pack(pady=(2, 0))
+
+        self.minute_label = ctk.CTkLabel(
+            min_frame, text=f"{self._minute:02d}",
+            font=ctk.CTkFont(size=26, weight="bold"), width=52,
+        )
+        self.minute_label.pack(pady=4)
+
+        ctk.CTkButton(min_frame, text="▼", width=52, height=28,
+                      font=ctk.CTkFont(size=14),
+                      command=self._dec_minute).pack(pady=(0, 2))
+
+        # ── AM / PM Toggle ────────────────────────────────────────────
+        ampm_frame = ctk.CTkFrame(self, fg_color="transparent")
+        ampm_frame.pack(pady=10)
+
+        self.am_btn = ctk.CTkButton(
+            ampm_frame, text="AM", width=70, height=34,
+            font=ctk.CTkFont(size=14, weight="bold"),
+            command=lambda: self._set_ampm("AM"),
+        )
+        self.am_btn.pack(side="left", padx=6)
+
+        self.pm_btn = ctk.CTkButton(
+            ampm_frame, text="PM", width=70, height=34,
+            font=ctk.CTkFont(size=14, weight="bold"),
+            command=lambda: self._set_ampm("PM"),
+        )
+        self.pm_btn.pack(side="left", padx=6)
+
+        self._update_ampm_buttons()
+
+        # ── Confirm Button ────────────────────────────────────────────
+        ctk.CTkButton(
+            self, text="Set Time", height=36, width=120,
+            font=ctk.CTkFont(size=14, weight="bold"),
+            command=self._confirm,
+        ).pack(pady=(4, 14))
+
+    # ── Spinner helpers ───────────────────────────────────────────────
+
+    def _inc_hour(self):
+        self._hour = self._hour % 12 + 1
+        self.hour_label.configure(text=f"{self._hour:02d}")
+
+    def _dec_hour(self):
+        self._hour = (self._hour - 2) % 12 + 1
+        self.hour_label.configure(text=f"{self._hour:02d}")
+
+    def _inc_minute(self):
+        self._minute = (self._minute + 1) % 60
+        self.minute_label.configure(text=f"{self._minute:02d}")
+
+    def _dec_minute(self):
+        self._minute = (self._minute - 1) % 60
+        self.minute_label.configure(text=f"{self._minute:02d}")
+
+    def _set_ampm(self, value):
+        self._ampm = value
+        self._update_ampm_buttons()
+
+    def _update_ampm_buttons(self):
+        active   = {"fg_color": "#3B8ED0", "text_color": "#FFFFFF"}
+        inactive = {"fg_color": "#6c757d", "text_color": "#FFFFFF"}
+        self.am_btn.configure(**(active if self._ampm == "AM" else inactive))
+        self.pm_btn.configure(**(active if self._ampm == "PM" else inactive))
+
+    def _confirm(self):
+        self.callback(self._hour, self._minute, self._ampm)
+        self.destroy()
+
+
+# ══════════════════════════════════════════════════════════════════════
 #  MAIN APPLICATION
 # ══════════════════════════════════════════════════════════════════════
 
@@ -184,6 +322,7 @@ class TaskManagerApp(ctk.CTk):
         # ── Data Storage ──────────────────────────────────────────────
         self.tasks = []
         self.completed_tasks = set()
+        self._notified_deadlines = set()   # tracks tasks already alerted this session
 
         # ── Theme Setup ───────────────────────────────────────────────
         self.is_dark_mode = True
@@ -195,6 +334,9 @@ class TaskManagerApp(ctk.CTk):
 
         # ── Show welcome status ───────────────────────────────────────
         self._show_status("Welcome! Add your first task above.", color="#3B8ED0")
+
+        # ── Start deadline checker ────────────────────────────────────
+        self.after(2000, self._check_deadlines)
 
     # ══════════════════════════════════════════════════════════════════
     #  UI CONSTRUCTION
@@ -270,21 +412,30 @@ class TaskManagerApp(ctk.CTk):
         )
         self.clear_date_btn.pack(side="left", padx=(0, 10))
 
-        # Time entry (HH:MM)
+        # Time display (read-only, filled by time picker)
         self.time_entry = ctk.CTkEntry(
-            self.deadline_frame, placeholder_text="HH:MM",
-            width=75, height=34, font=ctk.CTkFont(size=13),
+            self.deadline_frame, placeholder_text="Pick a time…",
+            width=110, height=34, font=ctk.CTkFont(size=13),
+            state="disabled",
         )
-        self.time_entry.pack(side="left", padx=(0, 6))
+        self.time_entry.pack(side="left", padx=(0, 4))
 
-        # AM / PM selector
-        self.ampm_var = ctk.StringVar(value="AM")
-        self.ampm_menu = ctk.CTkOptionMenu(
-            self.deadline_frame, variable=self.ampm_var,
-            values=["AM", "PM"], width=65, height=34,
-            font=ctk.CTkFont(size=13),
+        # Clock picker button
+        self.clock_button = ctk.CTkButton(
+            self.deadline_frame, text="🕐", width=36, height=34,
+            font=ctk.CTkFont(size=16),
+            command=self._open_time_picker,
         )
-        self.ampm_menu.pack(side="left", padx=(0, 6))
+        self.clock_button.pack(side="left", padx=(0, 8))
+
+        # Clear time button
+        self.clear_time_btn = ctk.CTkButton(
+            self.deadline_frame, text="✕", width=30, height=34,
+            font=ctk.CTkFont(size=13),
+            fg_color="#6c757d", hover_color="#565e64",
+            command=self._clear_time,
+        )
+        self.clear_time_btn.pack(side="left", padx=(0, 6))
 
         # Hint label
         self.hint_label = ctk.CTkLabel(
@@ -293,8 +444,9 @@ class TaskManagerApp(ctk.CTk):
         )
         self.hint_label.pack(side="left")
 
-        # Internal storage for selected date object
+        # Internal storage for selected date and time
         self._selected_date = None
+        self._selected_time = None   # (hour, minute, ampm) tuple or None
 
         # ── Task Count Label ──────────────────────────────────────────
         self.count_label = ctk.CTkLabel(
@@ -375,6 +527,29 @@ class TaskManagerApp(ctk.CTk):
         self.date_entry.delete(0, "end")
         self.date_entry.configure(state="disabled")
 
+    def _open_time_picker(self):
+        """Open the time picker popup."""
+        if self._selected_time:
+            h, m, ap = self._selected_time
+            TimePickerPopup(self, self._on_time_selected, h, m, ap)
+        else:
+            TimePickerPopup(self, self._on_time_selected)
+
+    def _on_time_selected(self, hour, minute, ampm):
+        """Callback when a time is confirmed in the picker."""
+        self._selected_time = (hour, minute, ampm)
+        self.time_entry.configure(state="normal")
+        self.time_entry.delete(0, "end")
+        self.time_entry.insert(0, f"{hour:02d}:{minute:02d} {ampm}")
+        self.time_entry.configure(state="disabled")
+
+    def _clear_time(self):
+        """Clear the selected time."""
+        self._selected_time = None
+        self.time_entry.configure(state="normal")
+        self.time_entry.delete(0, "end")
+        self.time_entry.configure(state="disabled")
+
     # ══════════════════════════════════════════════════════════════════
     #  DEADLINE VALIDATION
     # ══════════════════════════════════════════════════════════════════
@@ -384,40 +559,29 @@ class TaskManagerApp(ctk.CTk):
         Parse and validate the deadline fields.
         Returns a formatted deadline string, None if empty, or False if invalid.
         """
-        time_text = self.time_entry.get().strip()
         has_date = self._selected_date is not None
+        has_time = self._selected_time is not None
 
         # Both empty = no deadline
-        if not has_date and not time_text:
+        if not has_date and not has_time:
             return None
 
         # Time without date
-        if time_text and not has_date:
+        if has_time and not has_date:
             return False
 
         # Date only
-        if has_date and not time_text:
+        if has_date and not has_time:
             return self._selected_date.strftime("%d %b %Y")
 
-        # Both date and time — validate time
-        try:
-            time_parts = time_text.split(":")
-            hour = int(time_parts[0])
-            minute = int(time_parts[1]) if len(time_parts) > 1 else 0
-
-            if hour < 1 or hour > 12 or minute < 0 or minute > 59:
-                return False
-
-            ampm = self.ampm_var.get()
-            return self._selected_date.strftime("%d %b %Y") + f"  {hour:02d}:{minute:02d} {ampm}"
-        except (ValueError, IndexError):
-            return False
+        # Both date and time
+        hour, minute, ampm = self._selected_time
+        return self._selected_date.strftime("%d %b %Y") + f"  {hour:02d}:{minute:02d} {ampm}"
 
     def _clear_deadline_fields(self):
         """Clear all deadline input fields."""
         self._clear_date()
-        self.time_entry.delete(0, "end")
-        self.ampm_var.set("AM")
+        self._clear_time()
 
     # ══════════════════════════════════════════════════════════════════
     #  TASK OPERATIONS
@@ -682,6 +846,76 @@ class TaskManagerApp(ctk.CTk):
     def _show_status(self, message, color="#FFFFFF"):
         """Display a status message with colour feedback."""
         self.status_label.configure(text=message, text_color=color)
+
+    # ══════════════════════════════════════════════════════════════════
+    #  DEADLINE NOTIFICATIONS
+    # ══════════════════════════════════════════════════════════════════
+
+    def _deadline_to_datetime(self, deadline_str):
+        """Parse a stored deadline string into a datetime object."""
+        try:
+            if "  " in deadline_str:
+                # Format: "24 Mar 2026  02:30 PM"
+                return datetime.datetime.strptime(deadline_str, "%d %b %Y  %I:%M %p")
+            else:
+                # Format: "24 Mar 2026" — treat as start of that day
+                return datetime.datetime.strptime(deadline_str, "%d %b %Y")
+        except ValueError:
+            return None
+
+    def _check_deadlines(self):
+        """Check all tasks for due or upcoming deadlines and notify the user."""
+        now = datetime.datetime.now()
+        due_now = []
+        due_soon = []
+
+        for task in self.tasks:
+            deadline_str = task.get("deadline")
+            task_name = task["name"]
+
+            if not deadline_str or task_name in self.completed_tasks:
+                continue
+
+            deadline_dt = self._deadline_to_datetime(deadline_str)
+            if deadline_dt is None:
+                continue
+
+            diff = (deadline_dt - now).total_seconds()
+
+            if diff <= 0 and task_name not in self._notified_deadlines:
+                # Deadline has arrived or passed — notify once
+                self._notified_deadlines.add(task_name)
+                due_now.append((task_name, deadline_str))
+            elif 0 < diff <= 1800:
+                # Within the next 30 minutes — warn once
+                warn_key = f"{task_name}__warn"
+                if warn_key not in self._notified_deadlines:
+                    self._notified_deadlines.add(warn_key)
+                    due_soon.append((task_name, deadline_str, max(1, int(diff / 60))))
+
+        # Show a single toast for all tasks that are due right now
+        if due_now:
+            if len(due_now) == 1:
+                name, dl = due_now[0]
+                msg = f"⏰  Deadline Reached!\n\"{name}\" is due now.\nDue: {dl}"
+            else:
+                names = "\n".join(f"• {n}" for n, _ in due_now)
+                msg = f"⏰  {len(due_now)} Tasks Due Now!\n{names}"
+            self._show_toast(msg, bg_color="#C62828", duration_ms=10000)
+            self._show_status(
+                f"⏰  DEADLINE: \"{due_now[0][0]}\" is due now!", color="#F0AD4E"
+            )
+        elif due_soon:
+            # Show the soonest upcoming warning
+            name, dl, mins = due_soon[0]
+            msg = f"⏰  Upcoming Deadline!\n\"{name}\" is due in {mins} minute(s).\nDue: {dl}"
+            self._show_toast(msg, bg_color="#E65100", duration_ms=8000)
+            self._show_status(
+                f"⏰  Due soon: \"{name}\" in {mins} min", color="#F0AD4E"
+            )
+
+        # Schedule the next check in 60 seconds
+        self.after(60000, self._check_deadlines)
 
 
 # ══════════════════════════════════════════════════════════════════════
